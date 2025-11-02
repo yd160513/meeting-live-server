@@ -1,18 +1,11 @@
-## Project setup
+# meeting-live-server
 
-```bash
-$ pnpm install
-```
-
-## Compile and run the project
-
-```bash
-# development
-$ pnpm run start
-
-# watch mode
-$ pnpm run start:dev
-
-# production mode
-$ pnpm run start:prod
-```
+## 功能拆分
+- [x] 用户可以加入不同房间
+- [x] 加入房间时通知房间内所有人；通知自己加入成功。
+- [x] 离开房间时通知房间内所有人；通知自己离开成功。
+- [x] 加入、离开房间时，通知房间内用户，用户列表更新
+- [x] 客户端断开连接时离开房间
+- [ ] WebRTC 信令交互
+- [ ] 一对一音视频建立
+- [ ] 通过 WebRTC channel 实现文本消息发送
