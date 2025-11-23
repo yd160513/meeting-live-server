@@ -27,7 +27,7 @@ type callInfo = {
   socketId: string;
 };
 
-type MessageType = 'join' | 'leave' | 'call' | 'candidate' | 'offer' | 'answer';
+type MessageType = 'join' | 'leave' | 'call' | 'hangup' | 'candidate' | 'offer' | 'answer';
 
 interface Message {
   type: MessageType;
@@ -76,6 +76,9 @@ export class WebsocketGateway
       case 'call':
         this.handleCall(message.data, client);
         break;
+      case 'hangup':
+        this.handleHangUp(message.data, client);
+        break;
       case 'candidate':
         this.handleCandidate(message.data, client);
         break;
@@ -88,20 +91,60 @@ export class WebsocketGateway
     }
   }
 
+  // 挂断
+  handleHangUp(data: MessageData, client: Socket) {
+    const { userId, roomId, targetId } = data;
+    const room = this.rooms.get(roomId);
+    if (!room) {
+      return client.emit('message', {
+        type: 'hangup_response',
+        data,
+        message: '房间不存在',
+      });
+    }
+
+    if (!targetId) {
+      return client.emit('message', {
+        type: 'answer_response',
+        data,
+        message: '请传入目标用户ID',
+      });
+    }
+
+    const targetUser = room.get(targetId);
+    console.log('targetUser: ', targetUser);
+    if (!targetUser) {
+      return client.emit('message', {
+        type: 'hangup_response',
+        data,
+        message: '该房间内不存在该用户',
+      });
+    }
+    client.to(targetUser.socketId).emit('message', {
+      type: 'hangup',
+      data,
+    });
+    client.emit('message', {
+      type: 'hangup_response',
+      data,
+      message: '挂断成功',
+    });
+  }
+
   // 协商Answer
   handleAnswer(data: MessageData, client: Socket) {
     const { userId, roomId, targetId, sdpObj } = data;
     const room = this.rooms.get(roomId);
     if (!room) {
       return client.emit('message', {
-        type: 'call_response',
+        type: 'answer_response',
         data,
         message: '房间不存在',
       });
     }
     if (!targetId) {
       return client.emit('message', {
-        type: 'call_response',
+        type: 'answer_response',
         data,
         message: '请传入目标用户ID',
       });
@@ -110,7 +153,7 @@ export class WebsocketGateway
     console.log('targetUser: ', targetUser);
     if (!targetUser) {
       return client.emit('message', {
-        type: 'call_response',
+        type: 'answer_response',
         data,
         message: '该房间内不存在该用户',
       });
@@ -128,7 +171,7 @@ export class WebsocketGateway
     const room = this.rooms.get(roomId);
     if (!room) {
       return client.emit('message', {
-        type: 'call_response',
+        type: 'offer_response',
         data,
         message: '房间不存在',
       });
@@ -136,7 +179,7 @@ export class WebsocketGateway
 
     if (!targetId) {
       return client.emit('message', {
-        type: 'call_response',
+        type: 'offer_response',
         data,
         message: '请传入目标用户ID',
       });
@@ -145,7 +188,7 @@ export class WebsocketGateway
     const targetUser = room.get(targetId);
     if (!targetUser) {
       return client.emit('message', {
-        type: 'call_response',
+        type: 'offer_response',
         data,
         message: '该房间内不存在该用户',
       });
@@ -161,11 +204,11 @@ export class WebsocketGateway
   handleCandidate(data: MessageData, client: Socket) {
     // 向对方发送协商候选者
     const { userId, roomId, targetId, candidateObj } = data;
-    console.log('handleCandidate: ', data)
+    console.log('handleCandidate: ', data);
     const room = this.rooms.get(roomId);
     if (!room) {
       return client.emit('message', {
-        type: 'call_response',
+        type: 'candidate_response',
         data,
         message: '房间不存在',
       });
@@ -173,7 +216,7 @@ export class WebsocketGateway
 
     if (!targetId) {
       return client.emit('message', {
-        type: 'call_response',
+        type: 'candidate_response',
         data,
         message: '请传入目标用户ID',
       });
@@ -182,7 +225,7 @@ export class WebsocketGateway
     const targetUser = room.get(targetId);
     if (!targetUser) {
       return client.emit('message', {
-        type: 'call_response',
+        type: 'candidate_response',
         data,
         message: '该房间内不存在该用户',
       });
@@ -226,11 +269,7 @@ export class WebsocketGateway
     console.log('呼叫对象: ', targetUser);
     client.to(targetUser.socketId).emit('message', {
       type: 'call',
-      data: {
-        userId,
-        targetId,
-        sdpObj: data.sdpObj,
-      },
+      data,
     });
 
     // 通知自己，呼叫成功
